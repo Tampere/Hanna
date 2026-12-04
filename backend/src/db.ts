@@ -10,19 +10,27 @@ import {
 import { env } from '@backend/env.js';
 import { logger } from '@backend/logging.js';
 
-export const connectionDsn =
-  stringifyDsn({
-    databaseName: env.db.database,
-    host: env.db.host,
-    port: env.db.port,
-    username: env.db.username,
-    password: env.db.password,
-  }) + `?sslmode=${env.db.sslMode}`;
+function buildDsn(password: string) {
+  return (
+    stringifyDsn({
+      databaseName: env.db.database,
+      host: env.db.host,
+      port: env.db.port,
+      username: env.db.username,
+      password,
+    }) + `?sslmode=${env.db.sslMode}`
+  );
+}
+
+export const connectionDsn = buildDsn(env.db.password);
+
+/** Connection string safe for logging */
+const redactedConnectionDsn = buildDsn('********');
 
 let pool: DatabasePool | null = null;
 
 export function createPgPool() {
-  logger.info(`creating pg pool with ${connectionDsn}`);
+  logger.info(`creating pg pool with ${redactedConnectionDsn}`);
   return new pg.Pool({
     connectionString: connectionDsn,
     connectionTimeoutMillis: 1000,
@@ -32,10 +40,7 @@ export function createPgPool() {
 }
 
 export async function createDatabasePool() {
-  // The password in DSN may include URI decoded characters
-  const uriEncodedPassword = encodeURIComponent(env.db.password);
-  const redactedDsn = connectionDsn.replace(uriEncodedPassword, '********');
-  logger.info(`Connecting to ${redactedDsn}`);
+  logger.info(`Connecting to ${redactedConnectionDsn}`);
   pool = await createPool(connectionDsn, {
     connectionTimeout: 1000,
     idleTimeout: 5000,
