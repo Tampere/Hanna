@@ -82,7 +82,8 @@ jobs:
 
   test-e2e:
     name: Test E2E
-    runs-on: ubuntu-latest
+    # Playwright 1.51 on this release line does not support ubuntu-latest (26.04)
+    runs-on: ubuntu-24.04
     needs: [test-frontend, test-backend, test-shared]
     defaults:
       run:
