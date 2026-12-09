@@ -3,7 +3,11 @@ import stringify from 'fast-json-stable-stringify';
 import { DatabaseTransactionConnection } from 'slonik';
 import { z } from 'zod';
 
-import { transformActuals, transformProjectInfo } from '@backend/components/sap/transform.js';
+import {
+  getActualsErrorMessages,
+  transformActuals,
+  transformProjectInfo,
+} from '@backend/components/sap/transform.js';
 import { ActualsService, ProjectInfoService } from '@backend/components/sap/webservice.js';
 import { getPool, sql } from '@backend/db.js';
 import { env } from '@backend/env.js';
@@ -377,7 +381,59 @@ async function insertActuals(conn: DatabaseTransactionConnection, actuals: SAPAc
   }
 }
 
-async function maybeCacheSapActuals(projectId: string, actuals: SAPActual[]) {
+/**
+ * SAP silently truncates actuals responses to this many rows. A response of this size is
+ * incomplete and must never replace stored data.
+ */
+const SAP_ACTUALS_ROW_CAP = 5000;
+
+/**
+ * Below this share of the cached item count, a fetched response is considered suspicious
+ * (partial SAP response with unclear cause) and stored data is kept.
+ */
+const SUSPICIOUS_DROP_RATIO = 0.9;
+
+type ActualsFetchResult = { ok: true; actuals: SAPActual[] } | { ok: false; reason: string };
+
+/**
+ * Fetches actuals from SAP and checks that the response is safe to store.
+ */
+async function fetchActualsFromSap(
+  params: Record<string, string>,
+  label: string,
+): Promise<ActualsFetchResult> {
+  const wsClient = ActualsService.getClient();
+  const wsResult = await wsClient.SI_ZPS_WS_GET_ACTUALSAsync(params);
+  // JSON response in the first element of the array
+  const response = wsResult[0];
+
+  const errorMessages = getActualsErrorMessages(response);
+  if (errorMessages.length > 0) {
+    return { ok: false, reason: `SAP returned error messages: ${errorMessages.join(' | ')}` };
+  }
+
+  const actuals = transformActuals(response);
+  if (actuals.length >= SAP_ACTUALS_ROW_CAP) {
+    logger.error(
+      `SAP actuals response for ${label} hit the ${SAP_ACTUALS_ROW_CAP}-row cap (${actuals.length} rows), response is truncated.`,
+    );
+    return {
+      ok: false,
+      reason: `response hit the ${SAP_ACTUALS_ROW_CAP}-row cap (${actuals.length} rows)`,
+    };
+  }
+
+  return { ok: true, actuals };
+}
+
+/**
+ * Replaces stored actuals with the fetched ones, for each fiscal year present in the response.
+ *
+ * With `wbsId` the fetch was WBS-scoped: only rows of the WBS elements present in the response
+ * (and the requested WBS) are replaced, and no raw snapshot is written, since the raw snapshots
+ * are project-level and used as the cache for whole-project fetches.
+ */
+async function maybeCacheSapActuals(projectId: string, actuals: SAPActual[], wbsId?: string) {
   // Group actuals by fiscal year
   const actualsByYear = actuals.reduce(
     (actualsByYear, item) => ({
@@ -386,29 +442,41 @@ async function maybeCacheSapActuals(projectId: string, actuals: SAPActual[]) {
     }),
     {} as { [year: string]: SAPActual[] },
   );
+  const years = Object.keys(actualsByYear);
+
+  if (years.length === 0) {
+    return actuals;
+  }
 
   await getPool().transaction(async (conn) => {
-    await conn.any(sql.untyped`
-      DELETE FROM app.sap_actuals_item
-      WHERE sap_project_id = ${projectId}
-        AND extract (year FROM posting_date) = ANY (${sql.array(
-          Object.keys(actualsByYear),
-          'int4',
-        )})
-    `);
+    if (wbsId) {
+      const wbsIds = [...new Set([wbsId, ...actuals.map((actual) => actual.wbsElementId)])];
+      await conn.any(sql.untyped`
+        DELETE FROM app.sap_actuals_item
+        WHERE sap_project_id = ${projectId}
+          AND wbs_element_id = ANY (${sql.array(wbsIds, 'text')})
+          AND extract (year FROM posting_date) = ANY (${sql.array(years, 'int4')})
+      `);
+    } else {
+      await conn.any(sql.untyped`
+        DELETE FROM app.sap_actuals_item
+        WHERE sap_project_id = ${projectId}
+          AND extract (year FROM posting_date) = ANY (${sql.array(years, 'int4')})
+      `);
 
-    await conn.any(sql.untyped`
-      INSERT INTO app.sap_actuals_raw (sap_project_id, actuals_year, raw_data, data_hash)
-      SELECT * FROM ${sql.unnest(
-        Object.entries(actualsByYear).map(([year, actuals]) => {
-          const jsonActuals = stringify(actuals);
-          const hash = md5Hash(jsonActuals);
-          return [projectId, year, jsonActuals, hash];
-        }),
-        ['text', 'int4', 'jsonb', 'text'],
-      )}
-      ON CONFLICT (sap_project_id, actuals_year, data_hash) DO UPDATE SET last_check = now()
-    `);
+      await conn.any(sql.untyped`
+        INSERT INTO app.sap_actuals_raw (sap_project_id, actuals_year, raw_data, data_hash)
+        SELECT * FROM ${sql.unnest(
+          Object.entries(actualsByYear).map(([year, actuals]) => {
+            const jsonActuals = stringify(actuals);
+            const hash = md5Hash(jsonActuals);
+            return [projectId, year, jsonActuals, hash];
+          }),
+          ['text', 'int4', 'jsonb', 'text'],
+        )}
+        ON CONFLICT (sap_project_id, actuals_year, data_hash) DO UPDATE SET last_check = now()
+      `);
+    }
 
     await insertActuals(conn, actuals);
   });
@@ -429,14 +497,17 @@ export async function getAllSapActualsForWbs(sapProjectId: string, wbsId: string
     logger.info(`Found recently cached SAP actuals for project: ${sapProjectId}, WBS: ${wbsId}...`);
   } else {
     logger.info(`No recent cache entry for ${sapProjectId}, WBS ${wbsId} actuals, fetching...`);
-    const wsClient = ActualsService.getClient();
-    const wsResult = await wsClient.SI_ZPS_WS_GET_ACTUALSAsync({
-      I_PSPID: sapProjectId,
-      I_POSID: wbsId,
-    });
-    // JSON response in the first element of the array
-    const actuals = transformActuals(wsResult[0]);
-    return maybeCacheSapActuals(sapProjectId, actuals);
+    const result = await fetchActualsFromSap(
+      { I_PSPID: sapProjectId, I_POSID: wbsId },
+      `${sapProjectId}, WBS ${wbsId}, all years`,
+    );
+    if (!result.ok) {
+      logger.warn(
+        `Not updating stored actuals for ${sapProjectId}, WBS ${wbsId}: ${result.reason}`,
+      );
+      return [];
+    }
+    return maybeCacheSapActuals(sapProjectId, result.actuals, wbsId);
   }
 }
 
@@ -451,48 +522,55 @@ export async function getSapActuals(
     return [];
   }
 
-  logger.info(`Getting SAP actuals for ${sapProjectId}, years ${fromYear}-${toYear}...`);
+  const label = `${sapProjectId}${sapWBSId ? `, WBS ${sapWBSId}` : ''}, years ${fromYear}-${toYear}`;
+  logger.info(`Getting SAP actuals for ${label}...`);
 
-  const { lastCheck, actuals: cachedActuals } = await getCachedSapActuals(
+  const { lastCheck, actuals: projectCachedActuals } = await getCachedSapActuals(
     sapProjectId,
     fromYear,
     toYear,
   );
+  // Raw snapshots are project-level: compare WBS-scoped fetches only with the same WBS
+  const cachedActuals = sapWBSId
+    ? (projectCachedActuals ?? []).filter((actual) => actual.wbsElementId === sapWBSId)
+    : (projectCachedActuals ?? []);
+
   const currentTime = new Date(lastCheck ?? 0).getMilliseconds();
   if (
-    cachedActuals?.length &&
+    cachedActuals.length &&
     currentTime > Date.now() + env.sapWebService.actualsInfoTTLSeconds * 1000
   ) {
-    logger.info(
-      `Found recently cached SAP actuals for ${sapProjectId}, years ${fromYear}-${toYear}...`,
-    );
+    logger.info(`Found recently cached SAP actuals for ${label}...`);
     return cachedActuals;
-  } else {
-    logger.info(
-      `No recent cache entry for ${sapProjectId}, years ${fromYear}-${toYear} actuals, fetching...`,
-    );
-    const wsClient = ActualsService.getClient();
-    const [startDate, endDate] = iso8601DateYearRange(fromYear, toYear);
-    const wsResult = await wsClient.SI_ZPS_WS_GET_ACTUALSAsync({
+  }
+
+  logger.info(`No recent cache entry for ${label} actuals, fetching...`);
+  const [startDate, endDate] = iso8601DateYearRange(fromYear, toYear);
+  const result = await fetchActualsFromSap(
+    {
       I_PSPID: sapProjectId,
       ...(sapWBSId && { I_POSID: sapWBSId }),
       I_BUDAT_BEGDA: startDate,
       I_BUDAT_ENDDA: endDate,
-    });
-    // JSON response in the first element of the array
-    const actuals = transformActuals(wsResult[0]);
+    },
+    label,
+  );
 
-    // If fetched actuals are significantly lower than cached, skip the cache update
-    // Likely some error in SAP response
-    if (cachedActuals?.length * 0.9 > actuals.length) {
-      logger.info(
-        `Fetched actuals (${actuals.length} items) is lower than cached (${cachedActuals.length} items), skipping cache update.`,
-      );
-      return cachedActuals;
-    }
-
-    return maybeCacheSapActuals(sapProjectId, actuals);
+  if (!result.ok) {
+    logger.warn(`Not updating stored actuals for ${label}: ${result.reason}`);
+    return cachedActuals;
   }
+
+  // If fetched actuals are significantly lower than cached, skip the cache update
+  // Likely some error in SAP response
+  if (cachedActuals.length * SUSPICIOUS_DROP_RATIO > result.actuals.length) {
+    logger.warn(
+      `Fetched actuals for ${label} (${result.actuals.length} items) is lower than cached (${cachedActuals.length} items), skipping cache update.`,
+    );
+    return cachedActuals;
+  }
+
+  return maybeCacheSapActuals(sapProjectId, result.actuals, sapWBSId);
 }
 
 export async function sapProjectExists(projectId: string) {

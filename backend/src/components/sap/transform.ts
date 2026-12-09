@@ -152,10 +152,25 @@ export function transformProjectInfo(response: object) {
   return sapProjectSchema.parse(transformed);
 }
 
+/** BAPIRET2 return message, only the fields we need */
+const sapMessageSchema = z
+  .object({
+    TYPE: z.string().nullish(),
+    ID: z.string().nullish(),
+    NUMBER: z.string().nullish(),
+    MESSAGE: z.string().nullish(),
+  })
+  .passthrough();
+
 const wsActualsResultSchema = z.object({
   ACTUALS: z
     .object({
       item: z.array(incomingItemSchema).nullish(),
+    })
+    .nullish(),
+  MESSAGES: z
+    .object({
+      item: z.union([z.array(sapMessageSchema), sapMessageSchema]).nullish(),
     })
     .nullish(),
 });
@@ -163,6 +178,21 @@ const wsActualsResultSchema = z.object({
 function preprocessActuals(payload: object) {
   const result = wsActualsResultSchema.parse(payload);
   return incomingSapActualsSchema.parse(result.ACTUALS?.item ?? []);
+}
+
+/**
+ * Returns SAP error (E) and abort (A) messages from an actuals response, formatted for logging.
+ */
+export function getActualsErrorMessages(payload: object) {
+  const result = wsActualsResultSchema.parse(payload);
+  const item = result.MESSAGES?.item;
+  const messages = !item ? [] : Array.isArray(item) ? item : [item];
+  return messages
+    .filter((message) => message.TYPE === 'E' || message.TYPE === 'A')
+    .map(
+      (message) =>
+        `${message.TYPE} ${message.ID ?? ''}/${message.NUMBER ?? ''}: ${message.MESSAGE ?? ''}`,
+    );
 }
 
 function numericStringToInteger(value: string, config?: { separator?: string; decimals?: number }) {
