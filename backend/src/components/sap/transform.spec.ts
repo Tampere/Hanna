@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { transformActuals } from './transform.js';
+import { getActualsErrorMessages, transformActuals } from './transform.js';
 
 function createItem(date: string, amount: string, objectType: string, entryType: string) {
   return {
@@ -55,5 +55,33 @@ describe('transformActuals', () => {
     expect(transformedActuals[6].valueInCurrencySubunit).toBe(0);
     expect(transformedActuals[7].valueInCurrencySubunit).toBe(0);
     expect(transformedActuals[8].valueInCurrencySubunit).toBe(0);
+  });
+});
+
+describe('getActualsErrorMessages', () => {
+  it('returns nothing when there are no messages', () => {
+    expect(getActualsErrorMessages(actuals)).toEqual([]);
+    expect(getActualsErrorMessages({})).toEqual([]);
+    expect(getActualsErrorMessages({ MESSAGES: null })).toEqual([]);
+  });
+
+  it('returns only error and abort messages', () => {
+    const response = {
+      ...actuals,
+      MESSAGES: {
+        item: [
+          { TYPE: 'S', ID: 'ZPS', NUMBER: '000', MESSAGE: 'OK' },
+          { TYPE: 'I', ID: 'ZPS', NUMBER: '001', MESSAGE: 'Info' },
+          { TYPE: 'E', ID: 'ZPS', NUMBER: '002', MESSAGE: 'Failed' },
+          { TYPE: 'A', ID: 'ZPS', NUMBER: '003', MESSAGE: 'Aborted' },
+        ],
+      },
+    };
+    expect(getActualsErrorMessages(response)).toEqual(['E ZPS/002: Failed', 'A ZPS/003: Aborted']);
+  });
+
+  it('handles a single message object instead of an array', () => {
+    const response = { MESSAGES: { item: { TYPE: 'E', MESSAGE: 'Failed' } } };
+    expect(getActualsErrorMessages(response)).toEqual(['E /: Failed']);
   });
 });

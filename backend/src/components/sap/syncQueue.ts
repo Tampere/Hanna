@@ -77,8 +77,18 @@ export async function setupSapSyncQueue() {
             logger.info('Planned start year is in the future, skipping actuals fetch');
             return;
           }
-          const actuals = await getSapActuals(data.projectId, plannedStartYear, currentYear);
-          logger.info(`Loaded ${actuals.length} actuals for project ${data.projectId}`);
+          // Fetch one year at a time: SAP truncates a response to 5000 rows, so a single
+          // multi-year request drops postings of large projects.
+          const countsByYear: string[] = [];
+          let total = 0;
+          for (let year = plannedStartYear; year <= currentYear; year++) {
+            const actuals = await getSapActuals(data.projectId, year);
+            countsByYear.push(`${year}=${actuals.length}`);
+            total += actuals.length;
+          }
+          logger.info(
+            `Loaded ${total} actuals for project ${data.projectId} (${countsByYear.join(', ')})`,
+          );
         } else {
           logger.info(
             `No planned start date found for project ${data.projectId}, skipping actuals fetch`,
