@@ -2,7 +2,6 @@ import { css } from '@emotion/react';
 import {
   BackupTable,
   Campaign,
-  Feed,
   HelpOutline,
   InfoOutlined,
   Logout,
@@ -225,14 +224,6 @@ function Navbar() {
                 label={tr('pages.generalNotificationTitle')}
               />
             )}
-            <TooltipLinkTab
-              title={tr('pages.eFormLabel')}
-              to="/redirect-to-elomake"
-              target="_blank"
-              icon={<Feed />}
-              iconPosition="start"
-              label={tr('pages.eForm')}
-            />
             <Tab
               component={Link}
               to="/ohje"

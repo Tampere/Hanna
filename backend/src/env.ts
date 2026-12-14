@@ -85,7 +85,6 @@ const schema = z.object({
   }),
   lockedYearsOpenHours: z.number(),
   adminApiKey: z.string().optional(),
-  projectFormLink: z.string().optional(),
   adminGroup: z.string(),
   displayExtUsers: z.boolean().optional(),
 });
@@ -179,7 +178,6 @@ function getEnv() {
     },
     lockedYearsOpenHours: Number(process.env.LOCKED_YEARS_OPEN_HOURS || '24'),
     adminApiKey: process.env.ADMIN_API_KEY,
-    projectFormLink: process.env.PROJECT_FORM_LINK,
     adminGroup: process.env.HANNA_ADMIN_GROUP,
     displayExtUsers: process.env.DISPLAY_EXT_USERS === 'true',
   } as z.infer<typeof schema>);
