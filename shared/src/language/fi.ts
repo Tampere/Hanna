@@ -25,8 +25,6 @@ export const fi = {
   'pages.generalNotificationTitleNew': 'Uusi',
   'pages.generalNewGeneralNotificationsTooltip':
     'Uusia julkaistuja tiedotteita viimeisen kolmen vuorokauden ajalta.',
-  'pages.eForm': 'E-lomake',
-  'pages.eFormLabel': 'Hankkeen perustamis- ja ostotilauspyyntö',
   'newProject.btnLabel': 'Luo uusi hanke',
   'newProject.newInvestmentProject': 'Uusi investointihanke',
   'newProject.newMaintenanceProject': 'Uusi kunnossapitohanke',
