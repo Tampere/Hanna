@@ -14,7 +14,7 @@ import { workTableSearch } from '@backend/router/workTable.js';
 
 import { reportDateFormat } from '@shared/date.js';
 import { TranslationKey, translations } from '@shared/language/index.js';
-import { Code } from '@shared/schema/code.js';
+import { Code, getCodeLabelWithId } from '@shared/schema/code.js';
 import { ProjectObjectUserRole } from '@shared/schema/projectObject/base.js';
 import {
   WorkTableRow,
@@ -189,12 +189,11 @@ export async function setupWorkTableReportQueue() {
         contractPrice: (row) => (row.contractPrice == null ? null : row.contractPrice / 100),
         sapWbsId: (row) => row.sapWbsId,
         sapProjectId: (row) => row.sapProjectId,
-        environmentalInvestmentReason: (row) => {
-          const code = codes.environmentalInvestmentReason.find(
-            (code) => code.id.id === row.environmentalInvestmentReason,
-          );
-          return code ? `${code.id.id} ${code.text['fi']}` : null;
-        },
+        environmentalInvestmentReason: (row) =>
+          codes.environmentalInvestmentReason
+            .filter((code) => row.environmentalInvestmentReason.includes(code.id.id))
+            .map((code) => getCodeLabelWithId(code, 'fi'))
+            .join(', '),
         companyContacts: (row) => formatRolesToUsersAndContacts(row.companyContacts),
         objectRoles: (row) => formatRolesToText(row.objectRoles),
       };

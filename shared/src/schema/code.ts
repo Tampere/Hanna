@@ -10,6 +10,27 @@ const codeIdRegex = /^\d{0,4}$/;
 
 export const codeId = z.string().regex(codeIdRegex);
 
+/**
+ * "Ei välitöntä ympäristöinvestointia" in the code list YmpäristönsuojelunSyy. Excludes all other
+ * environmental codes, and its number is not shown to users.
+ */
+export const NO_ENVIRONMENTAL_REASON = '000';
+
+/** 6XX codes come only from SAP and can't be selected for project objects. */
+export function isProjectObjectEnvironmentalCode(id: string) {
+  return !id.startsWith('6');
+}
+
+export const environmentalCodesSchema = z
+  .array(codeId)
+  .refine((ids) => ids.every(isProjectObjectEnvironmentalCode))
+  .refine((ids) => ids.length <= 1 || !ids.includes(NO_ENVIRONMENTAL_REASON));
+
+/** For saving: at least one code must be selected, NO_ENVIRONMENTAL_REASON if nothing else applies. */
+export const requiredEnvironmentalCodesSchema = environmentalCodesSchema.refine(
+  (ids) => ids.length > 0,
+);
+
 export const codeListIdSchema = z.enum([
   'Rahoitusmalli',
   'HankeTyyppi',
@@ -68,3 +89,11 @@ export const codeSearchSchema = z.object({
   codeListId: codeListIdSchema,
   allowEmptySelection: z.boolean().optional(),
 });
+
+/** Code text prefixed with the code number, e.g. "411 Ulkoilmansuojelu". */
+export function getCodeLabelWithId(code: Code, language: Language) {
+  const hideId =
+    code.id.id === EXPLICIT_EMPTY ||
+    (code.id.codeListId === 'YmpäristönsuojelunSyy' && code.id.id === NO_ENVIRONMENTAL_REASON);
+  return hideId ? code.text[language] : `${code.id.id} ${code.text[language]}`;
+}

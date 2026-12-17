@@ -1,6 +1,10 @@
 import { z } from 'zod';
 
-import { codeListIdSchema } from './code.js';
+import {
+  codeListIdSchema,
+  environmentalCodesSchema,
+  requiredEnvironmentalCodesSchema,
+} from './code.js';
 import { nonEmptyString } from './common.js';
 import { dbProjectSchema, upsertProjectSchema } from './project/base.js';
 import { projectObjectUserRoleSchema } from './projectObject/base.js';
@@ -41,7 +45,7 @@ export const workTableRowSchema = z.object({
   estimate: z.number().nullable(),
   contractPrice: z.number().nullable(),
   kayttosuunnitelmanMuutos: z.number().nullable(),
-  environmentalInvestmentReason: nonEmptyString.nullable(),
+  environmentalInvestmentReason: environmentalCodesSchema,
   permissionCtx: z.object({
     writeUsers: z.array(nonEmptyString),
     owner: nonEmptyString,
@@ -113,6 +117,7 @@ export const workTableRowUpdateSchema = workTableRowSchema
     id: true,
     projectLink: true,
   })
+  .extend({ environmentalInvestmentReason: requiredEnvironmentalCodesSchema })
   .partial();
 
 export type WorkTableRow = z.infer<typeof workTableRowSchema>;

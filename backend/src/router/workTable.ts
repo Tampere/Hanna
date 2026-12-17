@@ -2,6 +2,7 @@ import { TRPCError } from '@trpc/server';
 import { FragmentSqlToken } from 'slonik';
 
 import { textToTsSearchTerms } from '@backend/components/project/search.js';
+import { environmentalReasonsFragment } from '@backend/components/projectObject/index.js';
 import {
   getProjectObjects,
   upsertProjectObject,
@@ -68,7 +69,9 @@ function getWorkTableSearchSelectFragment(reportTemplate: ReportTemplate = 'prin
     amount: sql.fragment`po_budget.amount AS "amount"`,
     forecast: sql.fragment`po_budget.forecast AS "forecast"`,
     kayttosuunnitelmanMuutos: sql.fragment`po_budget.kayttosuunnitelman_muutos AS "kayttosuunnitelmanMuutos"`,
-    environmentalInvestmentReason: sql.fragment`(reason_for_environmental_investment).id AS "environmentalInvestmentReason"`,
+    environmentalInvestmentReason: sql.fragment`${environmentalReasonsFragment(
+      sql.fragment`search_results.id`,
+    )} AS "environmentalInvestmentReason"`,
     estimate: sql.fragment`po_budget.estimate AS "estimate"`,
     contractPrice: sql.fragment`po_budget.contract_price AS "contractPrice"`,
     projectDescription: sql.fragment`search_results.project_description AS "projectDescription"`,
@@ -219,10 +222,8 @@ export async function workTableSearch(input: WorkTableSearch) {
       )
       AND (
         ${sql.array(environmentalInvestmentReason, 'text')} = '{}'::TEXT[] OR
-        (project_object.reason_for_environmental_investment).id = ANY(${sql.array(
-          environmentalInvestmentReason,
-          'text',
-        )})
+        ${environmentalReasonsFragment(sql.fragment`project_object.id`)} &&
+        ${sql.array(environmentalInvestmentReason, 'text')}
       )
     GROUP BY project_object.id, poi.project_object_id, project.id
     ${

@@ -135,9 +135,10 @@ function environmentalInvestmentReasonsFragment(
   if (reasons.length === 0) return sql.fragment`true`;
   return sql.fragment`EXISTS (
     SELECT 1 FROM app.project_object po
+    INNER JOIN app.project_object_environmental_reason poer ON poer.project_object_id = po.id
     WHERE po.project_id = ${projectId}
       AND po.deleted = false
-      AND (po.reason_for_environmental_investment).id = ANY(${sql.array(reasons, 'text')})
+      AND (poer.environmental_reason).id = ANY(${sql.array(reasons, 'text')})
   )`;
 }
 

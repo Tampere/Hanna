@@ -5,6 +5,7 @@ import { MailField, formatEuros } from '@backend/components/mail/templates.js';
 import { formatUserContact, getUserContact } from '@backend/components/mail/userContact.js';
 import { sql } from '@backend/db.js';
 
+import { NO_ENVIRONMENTAL_REASON } from '@shared/schema/code.js';
 import {
   SapIdentifierRequestData,
   SapIdentifierTarget,
@@ -97,9 +98,16 @@ export async function getSapIdentifierRequestFields(
       ${formatDate('project_object.start_date')} AS "startDate",
       ${formatDate('project_object.end_date')} AS "endDate",
       (
-        SELECT (code.id).id || ' ' || code.text_fi
-        FROM app.code
-        WHERE code.id = project_object.reason_for_environmental_investment
+        SELECT string_agg(
+          CASE
+            WHEN (code.id).id = ${NO_ENVIRONMENTAL_REASON} THEN code.text_fi
+            ELSE (code.id).id || ' ' || code.text_fi
+          END,
+          ', ' ORDER BY (code.id).id
+        )
+        FROM app.project_object_environmental_reason poer
+        INNER JOIN app.code ON code.id = poer.environmental_reason
+        WHERE poer.project_object_id = project_object.id
       ) AS "environmentalCode",
       (
         SELECT cost_center.id || ' ' || cost_center.name

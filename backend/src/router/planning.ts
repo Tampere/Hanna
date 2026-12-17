@@ -1,5 +1,8 @@
 import { textToTsSearchTerms } from '@backend/components/project/search.js';
-import { getProjectObjectBudget } from '@backend/components/projectObject/index.js';
+import {
+  environmentalReasonsFragment,
+  getProjectObjectBudget,
+} from '@backend/components/projectObject/index.js';
 import { upsertProjectObject } from '@backend/components/projectObject/investment.js';
 import { participantRoleCodeIds } from '@backend/components/projectObject/participantRole.js';
 import { startPlanningTableReportJob } from '@backend/components/taskQueue/planningTableReportQueue.js';
@@ -181,10 +184,8 @@ export async function planningTableSearch(input: PlanningTableSearch) {
         -- Ympäristönsuojelun syy
         AND (
           ${sql.array(environmentalInvestmentReason, 'text')}::TEXT[] = '{}'::TEXT[] OR
-          (po.reason_for_environmental_investment).id = ANY(${sql.array(
-            environmentalInvestmentReason,
-            'text',
-          )}::TEXT[])
+          ${environmentalReasonsFragment(sql.fragment`po.id`)} &&
+          ${sql.array(environmentalInvestmentReason, 'text')}::TEXT[]
         )
       GROUP BY po.id, po.object_name, po.project_id, p.project_name
         ${

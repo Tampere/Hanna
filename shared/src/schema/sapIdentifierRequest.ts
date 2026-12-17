@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { codeId } from './code.js';
+import { codeId, environmentalCodesSchema, requiredEnvironmentalCodesSchema } from './code.js';
 import { isoDateString, nonEmptyString } from './common.js';
 
 /**
@@ -68,7 +68,7 @@ export const projectObjectSapIdentifierRequestSchema = z.object({
   projectObjectId: nonEmptyString,
   startDate: isoDateString,
   endDate: endDateSchema,
-  environmentalInvestmentReason: codeId.nullable(),
+  environmentalInvestmentReason: requiredEnvironmentalCodesSchema,
   // request_data only
   responsiblePerson: nonEmptyString,
   costCenterId: nonEmptyString,
@@ -151,7 +151,7 @@ export const sapIdentifierRequestDefaultsSchema = z.object({
   projectType: z.enum(['investmentProject', 'maintenanceProject']),
   startDate: z.string().nullable(),
   endDate: z.string().nullable(),
-  environmentalInvestmentReason: z.string().nullable(),
+  environmentalInvestmentReason: environmentalCodesSchema,
   /** Kohde only: 30 Laajennus for Uudisrakentaminen, otherwise 10 Korvaus. */
   projectObjectClass: z.string().nullable(),
   /** Kohde only: current Talousarvioennusteet of the kohde budget years. */
