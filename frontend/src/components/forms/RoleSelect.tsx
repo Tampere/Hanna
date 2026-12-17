@@ -3,8 +3,9 @@ import { Box, Checkbox, Typography, css } from '@mui/material';
 import { useMemo } from 'react';
 
 import { trpc } from '@frontend/client';
+import { useTranslations } from '@frontend/stores/lang';
 
-import type { User } from '@shared/schema/user';
+import type { ProjectObjectUserRole } from '@shared/schema/projectObject/base';
 
 import { MultiSelect } from './MultiSelect';
 
@@ -46,7 +47,7 @@ function AssigneeSelectionLabel({
           text-overflow: ellipsis;
         `}
       >
-        {assignee.companyName}
+        {assignee.description}
       </span>
     </Box>
   );
@@ -81,11 +82,13 @@ function ChipLabelElement({
           color: #00000099;
         `}
       >
-        {assignee.companyName}
+        {assignee.description}
       </span>
     </Typography>
   );
 }
+
+type RoleAssignees = Pick<ProjectObjectUserRole, 'userIds' | 'companyContactIds' | 'companyIds'>;
 
 type Props = {
   id?: string;
@@ -95,8 +98,8 @@ type Props = {
 } & (
   | {
       multiple: true;
-      value: { userIds: string[]; companyContactIds: string[] };
-      onChange: (userIds: string[], companyContactIds: string[]) => void;
+      value: RoleAssignees;
+      onChange: (assignees: RoleAssignees) => void;
       maxTags?: number;
     }
   | {
@@ -107,9 +110,25 @@ type Props = {
     }
 );
 
-interface RoleAssignee extends Omit<User, 'email'> {
-  email?: string;
-  companyName?: string;
+interface RoleAssignee {
+  /** `company` is a company whose contact is not known yet. */
+  kind: 'user' | 'contact' | 'company';
+  id: string;
+  name: string;
+  /** Second line of the label. */
+  description?: string;
+  /** Company of a contact. */
+  companyId?: string;
+}
+
+function getIdsOfKind(assignees: RoleAssignee[], kind: RoleAssignee['kind']) {
+  return assignees.filter((assignee) => assignee.kind === kind).map((assignee) => assignee.id);
+}
+
+function hasContactFromCompany(assignees: RoleAssignee[], companyId: string) {
+  return assignees.some(
+    (assignee) => assignee.kind === 'contact' && assignee.companyId === companyId,
+  );
 }
 
 export function RoleSelect(props: Props) {
@@ -123,16 +142,24 @@ export function RoleSelect(props: Props) {
     maxTags,
     includeExternalUsers = true,
   } = props;
+  const tr = useTranslations();
+  const noContactText = tr('projectObjectForm.noCompanyContact');
+  // A company without a contact can only be selected for roles with several assignees
+  const includeCompanies = Boolean(multiple && includeExternalUsers);
   const users = trpc.user.getAllNonExt.useQuery();
   const companyContacts = includeExternalUsers
     ? trpc.company.getAllContactsAndCompanies.useQuery()
     : { data: [], isLoading: false };
+  const companies = trpc.company.getAll.useQuery(undefined, { enabled: includeCompanies });
+  const isLoading =
+    users.isLoading || companyContacts.isLoading || (includeCompanies && companies.isLoading);
 
-  function getAssignees(assignees: { userIds: string[]; companyContactIds: string[] }) {
+  function getAssignees(assignees: RoleAssignees) {
     return roleOptions.filter(
       (assigneeOption) =>
         assignees.userIds?.includes(assigneeOption.id) ||
-        assignees.companyContactIds?.includes(assigneeOption.id),
+        assignees.companyContactIds?.includes(assigneeOption.id) ||
+        assignees.companyIds?.includes(assigneeOption.id),
     );
   }
 
@@ -140,25 +167,45 @@ export function RoleSelect(props: Props) {
     return roleOptions.find((assignee: RoleAssignee) => assignee.id === assigneeId);
   }
 
-  const roleOptions = useMemo(() => {
+  const roleOptions = useMemo<RoleAssignee[]>(() => {
     const userData = users.data ?? [];
     const contactsData = companyContacts.data ?? [];
+    const companiesData = includeCompanies ? companies.data ?? [] : [];
     return [
-      ...userData,
+      ...userData.map((user) => ({ kind: 'user' as const, id: user.id, name: user.name })),
       ...contactsData.map((contact) => ({
+        kind: 'contact' as const,
         id: contact.id,
-        companyName: contact.companyName,
         name: contact.contactName,
+        description: contact.companyName,
+        companyId: contact.companyId,
       })),
-    ] as RoleAssignee[];
-  }, [users.data, companyContacts.data]);
+      ...companiesData.map((company) => ({
+        kind: 'company' as const,
+        id: company.id as string,
+        name: company.companyName,
+        description: noContactText,
+      })),
+    ];
+  }, [users.data, companyContacts.data, companies.data, includeCompanies, noContactText]);
 
   const selection = useMemo(() => {
     if (!value) {
       return multiple ? [] : null;
     }
     return multiple ? getAssignees(value) : getAssignee(value);
-  }, [multiple, value, users.data, companyContacts.data]);
+  }, [multiple, value, roleOptions]);
+
+  // A company can't be selected without a contact when its contact is already selected
+  const selectableOptions = useMemo(() => {
+    const selected = Array.isArray(selection) ? selection : [];
+    return roleOptions.filter(
+      (option) =>
+        option.kind !== 'company' ||
+        selected.includes(option) ||
+        !hasContactFromCompany(selected, option.id),
+    );
+  }, [roleOptions, selection]);
 
   const assigneeStyle = css`
     display: block;
@@ -193,11 +240,11 @@ export function RoleSelect(props: Props) {
       >
         {(selection as RoleAssignee[]).map((assignee: RoleAssignee) => (
           <li
-            title={`${assignee.name}${assignee.companyName ? `, ${assignee.companyName}` : ''}`}
+            title={`${assignee.name}${assignee.description ? `, ${assignee.description}` : ''}`}
             key={assignee.id}
           >
             <span css={assigneeStyle}>{assignee.name}</span>
-            {assignee.companyName && (
+            {assignee.description && (
               <span
                 css={css`
                   display: block;
@@ -210,7 +257,7 @@ export function RoleSelect(props: Props) {
                   text-overflow: ellipsis;
                 `}
               >
-                {assignee.companyName}
+                {assignee.description}
               </span>
             )}
           </li>
@@ -227,7 +274,7 @@ export function RoleSelect(props: Props) {
       >
         {(selection as RoleAssignee)?.name}
         <br />
-        <span>{(selection as RoleAssignee)?.companyName}</span>
+        <span>{(selection as RoleAssignee)?.description}</span>
       </Typography>
     );
   }
@@ -238,19 +285,19 @@ export function RoleSelect(props: Props) {
       id={id}
       readOnly={readOnly}
       onBlur={onBlur}
-      loading={users.isLoading || companyContacts.isLoading}
+      loading={isLoading}
       value={selection as RoleAssignee[]}
-      options={roleOptions}
+      options={selectableOptions}
       getOptionId={(assignee) => assignee.id}
       onChange={(selectedAssignees) => {
-        onChange(
-          selectedAssignees
-            .filter((assignee) => !assignee?.companyName)
-            .map((assignee) => assignee.id),
-          selectedAssignees
-            .filter((assignee) => assignee?.companyName)
-            .map((assignee) => assignee.id),
-        );
+        onChange({
+          userIds: getIdsOfKind(selectedAssignees, 'user'),
+          companyContactIds: getIdsOfKind(selectedAssignees, 'contact'),
+          // Selecting a contact replaces its company selected without a contact
+          companyIds: getIdsOfKind(selectedAssignees, 'company').filter(
+            (companyId) => !hasContactFromCompany(selectedAssignees, companyId),
+          ),
+        });
       }}
       renderOption={(props, id, { selected }) => (
         <li {...props} style={{ hyphens: 'auto' }} key={id}>
@@ -269,7 +316,7 @@ export function RoleSelect(props: Props) {
         <ChipLabelElement assigneeId={assigneeId} roleOptions={roleOptions} />
       )}
       getOptionLabel={(assignee) =>
-        `${assignee.name}${assignee.companyName ? `, ${assignee.companyName}` : ''}`
+        `${assignee.name}${assignee.description ? `, ${assignee.description}` : ''}`
       }
       maxTags={maxTags}
       multiple
@@ -279,7 +326,7 @@ export function RoleSelect(props: Props) {
       id={id}
       readOnly={readOnly}
       onBlur={onBlur}
-      loading={users.isLoading || companyContacts.isLoading}
+      loading={isLoading}
       value={selection as RoleAssignee}
       options={roleOptions}
       getOptionId={(assignee) => assignee.id}
@@ -300,7 +347,7 @@ export function RoleSelect(props: Props) {
         <ChipLabelElement assigneeId={assigneeId} roleOptions={roleOptions} />
       )}
       getOptionLabel={(assignee) =>
-        `${assignee.name}${assignee.companyName ? `, ${assignee.companyName}` : ''}`
+        `${assignee.name}${assignee.description ? `, ${assignee.description}` : ''}`
       }
       onChange={(assignee) => onChange(assignee?.id ?? null)}
       multiple={false}

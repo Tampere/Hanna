@@ -23,13 +23,27 @@ const selectCompanyFragment = sql.fragment`
   WHERE deleted IS FALSE
 `;
 
+export async function getAllCompanies() {
+  const result = await getPool().any(sql.untyped`
+    ${selectCompanyFragment}
+    ORDER BY company_name
+  `);
+  return z.array(companySchema).parse(result);
+}
+
 export function getAllContactsAndCompanies() {
   return getPool().any(sql.type(
-    z.object({ id: nonEmptyString, contactName: z.string(), companyName: z.string() }),
+    z.object({
+      id: nonEmptyString,
+      contactName: z.string(),
+      companyId: nonEmptyString,
+      companyName: z.string(),
+    }),
   )`
       SELECT
         cc.id,
         cc.contact_name AS "contactName",
+        c.id AS "companyId",
         c.company_name AS "companyName"
       FROM app.company_contact cc
       LEFT JOIN app.company c ON cc.company_id = c.id
@@ -104,11 +118,7 @@ export const createCompanyRouter = (t: TRPC) =>
     }),
 
     getAll: t.procedure.query(async () => {
-      const result = await getPool().any(sql.untyped`
-        ${selectCompanyFragment}
-        ORDER BY company_name
-      `);
-      return z.array(companySchema).parse(result);
+      return getAllCompanies();
     }),
 
     getById: t.procedure.input(companyIdSchema).query(async ({ input }) => {

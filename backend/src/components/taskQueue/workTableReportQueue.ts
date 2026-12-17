@@ -9,7 +9,7 @@ import {
 import { saveReportFile } from '@backend/components/report/report-file.js';
 import { getAllUsers } from '@backend/components/user/index.js';
 import { env } from '@backend/env.js';
-import { getAllContactsAndCompanies } from '@backend/router/company.js';
+import { getAllCompanies, getAllContactsAndCompanies } from '@backend/router/company.js';
 import { workTableSearch } from '@backend/router/workTable.js';
 
 import { reportDateFormat } from '@shared/date.js';
@@ -46,6 +46,7 @@ export async function setupWorkTableReportQueue() {
     async ({ id, data }) => {
       const users = await getAllUsers();
       const contacts = await getAllContactsAndCompanies();
+      const companies = await getAllCompanies();
       const workTableData = await workTableSearch(data);
       const workbook = new Workbook({
         dateFormat: 'd.m.yyyy',
@@ -120,12 +121,20 @@ export async function setupWorkTableReportQueue() {
         return contact ? `${contact.contactName} (${contact.companyName})` : null;
       }
 
+      function getCompanyRoleString(companyId: string) {
+        const company = companies.find((c) => c.id === companyId);
+        return company
+          ? `${company.companyName} (${translations['fi']['workTable.noCompanyContact']})`
+          : null;
+      }
+
       function formatRolesToUsersAndContacts(roles: ProjectObjectUserRole[]) {
         return roles
           .flatMap((role) =>
             role.userIds
               .map(getUserRoleString)
-              .concat(role.companyContactIds.map(getCompanyContactRoleString)),
+              .concat(role.companyContactIds.map(getCompanyContactRoleString))
+              .concat(role.companyIds.map(getCompanyRoleString)),
           )
           .join(', ');
       }
@@ -138,6 +147,7 @@ export async function setupWorkTableReportQueue() {
             return `${roleName}: ${role.userIds
               .map(getUserRoleString)
               .concat(role.companyContactIds.map(getCompanyContactRoleString))
+              .concat(role.companyIds.map(getCompanyRoleString))
               .join(', ')}`;
           })
           .join('; ');

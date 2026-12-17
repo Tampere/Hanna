@@ -205,7 +205,7 @@ export async function workTableSearch(input: WorkTableSearch) {
       )
       AND (
         ${sql.array(company, 'text')} = '{}'::TEXT[] OR
-        (SELECT array_agg(c.business_id) FROM app.project_object_user_role pour LEFT JOIN app.company_contact cc ON pour.company_contact_id = cc.id LEFT JOIN app.company c ON cc.company_id = c.id WHERE project_object.id = pour.project_object_id AND c.business_id IS NOT NULL) &&
+        (SELECT array_agg(c.business_id) FROM app.project_object_user_role pour LEFT JOIN app.company_contact cc ON pour.company_contact_id = cc.id LEFT JOIN app.company c ON c.id = COALESCE(cc.company_id, pour.company_id) WHERE project_object.id = pour.project_object_id AND c.business_id IS NOT NULL) &&
         ${sql.array(company, 'text')}
       )
       AND (
@@ -261,7 +261,8 @@ export async function workTableSearch(input: WorkTableSearch) {
           'roleId', (role).id,
           'roleType', (role).code_list_id,
           'userIds', COALESCE(json_agg(user_id) FILTER (WHERE user_id IS NOT NULL), '[]'),
-          'companyContactIds', COALESCE(json_agg(company_contact_id) FILTER (WHERE company_contact_id IS NOT NULL), '[]')
+          'companyContactIds', COALESCE(json_agg(company_contact_id) FILTER (WHERE company_contact_id IS NOT NULL), '[]'),
+          'companyIds', COALESCE(json_agg(project_object_user_role.company_id) FILTER (WHERE project_object_user_role.company_id IS NOT NULL), '[]')
         )  AS "objectUserRoles"
       FROM app.project_object_user_role, search_results
       WHERE search_results.id = project_object_user_role.project_object_id
@@ -304,6 +305,7 @@ async function workTableUpdate(input: WorkTableUpdate, user: User) {
                   roleId: '01',
                   userIds: [operatives.rakennuttajaUser],
                   companyContactIds: [],
+                  companyIds: [],
                 },
               ]
             : []),
@@ -314,6 +316,7 @@ async function workTableUpdate(input: WorkTableUpdate, user: User) {
                   roleId: '02',
                   userIds: [operatives.suunnitteluttajaUser],
                   companyContactIds: [],
+                  companyIds: [],
                 },
               ]
             : []),

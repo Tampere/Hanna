@@ -453,6 +453,7 @@ export const fi = {
   'projectObjectForm.newRole': 'Uusi toimija',
   'projectObjectForm.deleteAllRoles': 'Tyhjennä',
   'projectObjectForm.noRoles': 'Ei valittuja toimijoita',
+  'projectObjectForm.noCompanyContact': 'Ei yhteyshenkilöä',
   'sessionExpiredWarning.infoText':
     'Istuntosi on vanhentunut. Jatkaaksesi keskeneräisiä töitäsi, uusi istunto.',
   'sessionExpiredWarning.buttonText': 'Uusi istunto',
@@ -894,6 +895,7 @@ export const fi = {
   'workTable.export.objectRoles': 'Toimijat',
   'workTable.export.total': 'Kaikki yhteensä',
   'workTable.cityOfTampere': 'Tampereen kaupunki',
+  'workTable.noCompanyContact': 'ei yhteyshenkilöä',
   'workTable.reportFailed': 'Raportin luonti epäonnistui.',
   'workTable.noData': 'Ei hakutuloksia.',
   'workTable.printReport': 'Tulosteraportti',

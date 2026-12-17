@@ -226,9 +226,10 @@ export async function updateObjectRoles(
   `);
   // FlatMap needs to be used for Slonik to stay up with active query promise
   await Promise.all(
-    projectObject.objectUserRoles.flatMap(({ userIds, roleId, companyContactIds, roleType }) => [
-      ...userIds.map((userId) =>
-        tx.any(sql.untyped`
+    projectObject.objectUserRoles.flatMap(
+      ({ userIds, roleId, companyContactIds, companyIds, roleType }) => [
+        ...userIds.map((userId) =>
+          tx.any(sql.untyped`
       INSERT INTO app.project_object_user_role (user_id, project_object_id, role)
       VALUES (
         ${userId},
@@ -236,9 +237,9 @@ export async function updateObjectRoles(
         ${codeIdFragment(roleType, roleId)}
       );
     `),
-      ),
-      ...companyContactIds.map((contactId) =>
-        tx.any(sql.untyped`
+        ),
+        ...companyContactIds.map((contactId) =>
+          tx.any(sql.untyped`
       INSERT INTO app.project_object_user_role (company_contact_id, project_object_id, role)
       VALUES (
         ${contactId},
@@ -246,8 +247,19 @@ export async function updateObjectRoles(
         ${codeIdFragment(roleType, roleId)}
       );
     `),
-      ),
-    ]),
+        ),
+        ...companyIds.map((companyId) =>
+          tx.any(sql.untyped`
+      INSERT INTO app.project_object_user_role (company_id, project_object_id, role)
+      VALUES (
+        ${companyId},
+        ${projectObject.projectObjectId},
+        ${codeIdFragment(roleType, roleId)}
+      );
+    `),
+        ),
+      ],
+    ),
   );
 }
 
