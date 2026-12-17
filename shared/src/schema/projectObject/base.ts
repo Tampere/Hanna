@@ -8,6 +8,7 @@ export const projectObjectUserRoleSchema = z.object({
   roleType: codeListIdSchema.extract(['KohdeKayttajaRooli', 'InvestointiKohdeKayttajaRooli']),
   userIds: z.array(nonEmptyString),
   companyContactIds: z.array(nonEmptyString),
+  companyIds: z.array(nonEmptyString),
 });
 
 const baseBudgetItemSchema = z.object({

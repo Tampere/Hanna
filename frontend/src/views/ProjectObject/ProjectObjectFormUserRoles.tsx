@@ -142,15 +142,14 @@ export function ProjectObjectFormUserRoles({
   }
 
   function handleAssigneeSelect(
-    newUsers: string[],
-    newContacts: string[],
+    assignees: Pick<ProjectObjectUserRole, 'userIds' | 'companyContactIds' | 'companyIds'>,
     roleId: string,
     roleType: ProjectObjectUserRole['roleType'],
   ) {
     onChange(
       value.map((role) =>
         role.roleType === roleType && role.roleId === roleId
-          ? { ...role, userIds: newUsers, companyContactIds: newContacts, roleType }
+          ? { ...role, ...assignees, roleType }
           : role,
       ),
     );
@@ -177,6 +176,7 @@ export function ProjectObjectFormUserRoles({
         roleType: 'InvestointiKohdeKayttajaRooli',
         userIds: [newUserId],
         companyContactIds: [],
+        companyIds: [],
       },
     ]);
   }
@@ -279,14 +279,13 @@ export function ProjectObjectFormUserRoles({
                   <RoleSelect
                     multiple
                     id={'rooli'}
-                    value={{ userIds: role.userIds, companyContactIds: role.companyContactIds }}
-                    onChange={(userIds, companyContactIds) =>
-                      handleAssigneeSelect(
-                        userIds,
-                        companyContactIds,
-                        role.roleId,
-                        'KohdeKayttajaRooli',
-                      )
+                    value={{
+                      userIds: role.userIds,
+                      companyContactIds: role.companyContactIds,
+                      companyIds: role.companyIds,
+                    }}
+                    onChange={(assignees) =>
+                      handleAssigneeSelect(assignees, role.roleId, 'KohdeKayttajaRooli')
                     }
                     readOnly={readOnly}
                   />

@@ -139,12 +139,18 @@ export async function getPurchaseRequestDefaults(projectObjectId: string) {
       FROM app.project_object object
       LEFT JOIN app.project_object_investment poi ON poi.project_object_id = object.id
       LEFT JOIN LATERAL (
-        SELECT company_contact.id, company_contact.company_id
+        SELECT
+          company_contact.id,
+          COALESCE(company_contact.company_id, company.id) AS company_id
         FROM app.project_object_user_role role
-        INNER JOIN app.company_contact ON company_contact.id = role.company_contact_id
+        LEFT JOIN app.company_contact
+          ON company_contact.id = role.company_contact_id AND company_contact.deleted IS NOT TRUE
+        -- Company selected without a contact
+        LEFT JOIN app.company ON company.id = role.company_id AND company.deleted IS NOT TRUE
         WHERE role.project_object_id = object.id
           AND role.role = ${CONTRACTOR_ROLE}
-          AND company_contact.deleted IS NOT TRUE
+          AND (company_contact.id IS NOT NULL OR company.id IS NOT NULL)
+        ORDER BY company_contact.id IS NULL
         LIMIT 1
       ) contact ON true
       WHERE object.id = ${projectObjectId} AND object.deleted = false
@@ -268,6 +274,7 @@ async function validateInput(tx: DatabaseTransactionConnection, input: UpsertPur
  * - start and end date (validated in validateInput)
  * - supplier contact: added as Urakoitsijan edustaja if not one already. Existing contacts
  *   are kept, as a kohde can have several suppliers with their own purchase requests.
+ *   If the supplier was selected without a contact, the contact replaces that selection.
  * - framework agreement (investment kohteet only, maintenance kohteet have no column)
  * - budget of the contract price year, see writeBackBudget
  */
@@ -320,6 +327,25 @@ async function writeBackToProjectObject(
       INSERT INTO app.project_object_user_role (company_contact_id, project_object_id, role)
       VALUES (${input.companyContactId}, ${input.projectObjectId}, ${CONTRACTOR_ROLE})
     `);
+  }
+
+  const replacedCompanies = await tx.any(sql.untyped`
+    DELETE FROM app.project_object_user_role
+    WHERE project_object_id = ${input.projectObjectId}
+      AND role = ${CONTRACTOR_ROLE}
+      AND company_id = ${input.companyId}
+    RETURNING company_id
+  `);
+  if (replacedCompanies.length > 0) {
+    await addAuditEvent(tx, {
+      eventType: 'purchaseRequest.replaceContractorCompany',
+      eventData: {
+        projectObjectId: input.projectObjectId,
+        companyId: input.companyId,
+        companyContactId: input.companyContactId,
+      },
+      eventUser: userId,
+    });
   }
 
   if (isInvestment) {
