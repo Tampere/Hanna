@@ -48,6 +48,7 @@ const testProjectObject = (projectId: string, committees: string[], user: User) 
   startDate: '2021-01-01',
   endDate: '2022-01-01',
   sapWBSId: null,
+  environmentalInvestmentReason: ['412'],
   objectUserRoles: [],
   palmGrouping: '00',
 });
