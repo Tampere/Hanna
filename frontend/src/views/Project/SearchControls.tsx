@@ -48,6 +48,7 @@ import {
 } from '@frontend/stores/search/project';
 
 import { isoDateFormat } from '@shared/date';
+import { isProjectObjectEnvironmentalCode } from '@shared/schema/code';
 
 import { SavedSearchFilters } from '../SavedSearchFilters';
 import { InvestmentProjectSearch } from './InvestmentProjectSearch';
@@ -311,6 +312,7 @@ export function SearchControls() {
                 <CodeSelect
                   id="environmental-investment-reason"
                   codeListId="YmpäristönsuojelunSyy"
+                  filterCode={(code) => isProjectObjectEnvironmentalCode(code.id.id)}
                   multiple
                   showIdInLabel
                   value={environmentalInvestmentReasons}

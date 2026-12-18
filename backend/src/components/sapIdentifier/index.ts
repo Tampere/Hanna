@@ -3,12 +3,13 @@ import { DatabaseTransactionConnection } from 'slonik';
 import { z } from 'zod';
 
 import { addAuditEvent } from '@backend/components/audit.js';
-import { codeIdFragment } from '@backend/components/code/index.js';
 import { getUserContact } from '@backend/components/mail/userContact.js';
 import { validateUpsertProject } from '@backend/components/project/base.js';
 import { getLockedYears } from '@backend/components/lockedYears.js';
 import {
+  environmentalReasonsFragment,
   getBudgetForYear,
+  updateObjectEnvironmentalReasons,
   updateProjectObjectBudget,
   validateUpsertProjectObject,
 } from '@backend/components/projectObject/index.js';
@@ -326,13 +327,11 @@ export async function requestProjectObjectSapIdentifier(
       UPDATE app.project_object
       SET start_date = ${input.startDate},
           end_date = ${input.endDate},
-          reason_for_environmental_investment = ${codeIdFragment(
-            'YmpäristönsuojelunSyy',
-            input.environmentalInvestmentReason ?? undefined,
-          )},
           updated_by = ${user.id}
       WHERE id = ${input.projectObjectId}
     `);
+
+    await updateObjectEnvironmentalReasons(tx, input);
 
     const estimates = await writeEstimates(tx, input, user.id);
 
@@ -492,8 +491,8 @@ export async function getRequestDefaults(target: SapIdentifierTarget) {
       )} AS "endDate",
       ${
         projectObjectId
-          ? sql.fragment`(project_object.reason_for_environmental_investment).id`
-          : sql.fragment`NULL`
+          ? environmentalReasonsFragment(sql.fragment`project_object.id`)
+          : sql.fragment`'{}'::text[]`
       } AS "environmentalInvestmentReason",
       ${
         projectObjectId

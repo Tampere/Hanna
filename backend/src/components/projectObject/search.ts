@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import { textToTsSearchTerms } from '@backend/components/project/search.js';
 import {
+  environmentalReasonsFragment,
   getProjectObjectGeometryDumpFragment,
   timePeriodFragment,
 } from '@backend/components/projectObject/index.js';
@@ -245,7 +246,10 @@ export async function projectObjectSearch(input: ProjectObjectSearch) {
       )}
       AND (
         ${sql.array(environmentalInvestmentReasons, 'text')} = '{}'::TEXT[] OR
-        (po.reason_for_environmental_investment).id = ANY(${sql.array(environmentalInvestmentReasons, 'text')})
+        ${environmentalReasonsFragment(sql.fragment`po.id`)} && ${sql.array(
+          environmentalInvestmentReasons,
+          'text',
+        )}
       )
     GROUP BY po.id, poi.project_object_id, project.id, poi.object_stage ${
       withGeometries ? sql.fragment`, project_dump.geom, object_dump.geom` : sql.fragment``

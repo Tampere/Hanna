@@ -203,6 +203,8 @@ export function registerAuth(fastify: FastifyInstance, opts: AuthPluginOpts) {
           return res.redirect('/');
         }
 
+        res.generateCsrf();
+
         // Redirect to the original URL if one was found from session, otherwise to the home page
         return res.redirect(redirectPath);
       })

@@ -344,15 +344,21 @@ export const createSapRouter = (t: TRPC) =>
         return await sapProjectExists(input.projectId);
       }),
 
-    getEnvironmentalCodeForWbs: t.procedure
+    /**
+     * Environmental codes of the WBS in SAP, null if the WBS is not found. SAP has only one code for
+     * a WBS for now, but may have multiple in the future.
+     */
+    getEnvironmentalCodesForWbs: t.procedure
       .input(z.object({ wbsId: z.string() }))
       .query(async ({ input }) => {
-        return getPool().maybeOne(
+        const wbs = await getPool().maybeOne(
           sql.type(z.object({ reasonForEnvironmentalInvestment: z.string().nullable() }))`
             SELECT reason_for_environmental_investment AS "reasonForEnvironmentalInvestment"
             FROM app.sap_wbs
             WHERE wbs_id = ${input.wbsId}
           `,
         );
+        if (!wbs) return null;
+        return wbs.reasonForEnvironmentalInvestment ? [wbs.reasonForEnvironmentalInvestment] : [];
       }),
   });

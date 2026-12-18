@@ -1,5 +1,5 @@
 import { TRPCError } from '@trpc/server';
-import { DatabaseTransactionConnection } from 'slonik';
+import { DatabaseTransactionConnection, FragmentSqlToken } from 'slonik';
 import { z } from 'zod';
 
 import { addAuditEvent } from '@backend/components/audit.js';
@@ -187,6 +187,44 @@ export async function updateObjectCategories(
       ('KohteenOmaisuusLuokka', t.object_category)::app.code_id
     FROM ${sql.unnest(tuples, ['uuid', 'text'])} AS t (project_object_id, object_category);
   `);
+}
+
+/** Replaces the environmental codes of the project object. Undefined leaves them untouched. */
+export async function updateObjectEnvironmentalReasons(
+  tx: DatabaseTransactionConnection,
+  projectObject: { projectObjectId: string; environmentalInvestmentReason?: string[] },
+) {
+  if (!Array.isArray(projectObject.environmentalInvestmentReason)) {
+    return;
+  }
+
+  await tx.query(sql.untyped`
+    DELETE FROM app.project_object_environmental_reason
+    WHERE project_object_id = ${projectObject.projectObjectId}
+  `);
+
+  const tuples = projectObject.environmentalInvestmentReason.map((reason) => [
+    projectObject.projectObjectId,
+    reason,
+  ]);
+
+  await tx.any(sql.untyped`
+    INSERT INTO app.project_object_environmental_reason (project_object_id, environmental_reason)
+    SELECT DISTINCT
+      t.project_object_id,
+      ('YmpäristönsuojelunSyy', t.environmental_reason)::app.code_id
+    FROM ${sql.unnest(tuples, ['uuid', 'text'])} AS t (project_object_id, environmental_reason);
+  `);
+}
+
+/** Environmental codes of a project object as a text array, empty if there are none. */
+export function environmentalReasonsFragment(projectObjectId: FragmentSqlToken) {
+  return sql.fragment`ARRAY(
+    SELECT (poer.environmental_reason).id
+    FROM app.project_object_environmental_reason poer
+    WHERE poer.project_object_id = ${projectObjectId}
+    ORDER BY (poer.environmental_reason).id
+  )`;
 }
 
 export async function updateObjectUsages(

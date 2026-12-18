@@ -191,7 +191,7 @@ export const MaintenanceProjectObjectForm = forwardRef(function MaintenanceProje
             lifecycleState: copySource.lifecycleState,
             objectCategory: copySource.objectCategory ?? [],
             objectUsage: copySource.objectUsage ?? [],
-            environmentalInvestmentReason: copySource.environmentalInvestmentReason ?? null,
+            environmentalInvestmentReason: copySource.environmentalInvestmentReason ?? [],
             objectUserRoles: copySource.objectUserRoles ?? [],
             geom: copyGeomToFeatures(copySource.geometryDump),
             contract: copySource.contract ?? '',
@@ -211,6 +211,7 @@ export const MaintenanceProjectObjectForm = forwardRef(function MaintenanceProje
             contract: '',
             poNumber: '',
             procurementMethod: undefined,
+            environmentalInvestmentReason: [],
             objectUserRoles: [],
           },
   });
@@ -251,7 +252,7 @@ export const MaintenanceProjectObjectForm = forwardRef(function MaintenanceProje
         lifecycleState: copySource.lifecycleState,
         objectCategory: copySource.objectCategory ?? [],
         objectUsage: copySource.objectUsage ?? [],
-        environmentalInvestmentReason: copySource.environmentalInvestmentReason ?? null,
+        environmentalInvestmentReason: copySource.environmentalInvestmentReason ?? [],
         objectUserRoles: copySource.objectUserRoles ?? [],
         geom: copyGeomToFeatures(copySource.geometryDump),
         contract: copySource.contract ?? '',
@@ -582,6 +583,7 @@ export const MaintenanceProjectObjectForm = forwardRef(function MaintenanceProje
         <FormField
           formField="environmentalInvestmentReason"
           label={tr('projectObject.reasonForEnvironmentalInvestmentLabel')}
+          errorTooltip={tr('projectObject.environmentalCodeTooltip')}
           // eslint-disable-next-line @typescript-eslint/no-unused-vars
           component={({ ref, ...field }) => (
             <EnvironmentalCodeSelect {...field} readOnly={!editing} sapWbsId={formSapWBSId} />

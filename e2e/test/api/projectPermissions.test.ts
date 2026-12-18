@@ -112,6 +112,7 @@ test.describe('permission testing', () => {
       objectStage: '01',
       startDate: '2021-01-01',
       endDate: '2022-01-01',
+      environmentalInvestmentReason: ['412'],
       objectUserRoles: [],
       palmGrouping: '00',
     });
@@ -152,6 +153,7 @@ test.describe('permission testing', () => {
       objectUsage: ['01'],
       startDate: '2021-01-01',
       endDate: '2022-01-01',
+      environmentalInvestmentReason: ['412'],
       objectUserRoles: [],
       palmGrouping: '00',
     });

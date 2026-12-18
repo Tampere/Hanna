@@ -772,8 +772,10 @@ export const fi = {
   'detailplanProject.notifySendNotificationFailed': 'Tiedotteen lähetys epäonnistui',
   'detailplanProject.deleteDialogMessage': 'Haluatko varmasti poistaa hankkeen?',
   'environmentalCodeSelect.loading': 'Tarkistetaan ympäristökoodia...',
-  'environmentalCodeSelect.valid': 'Ympäristökoodi täsmää SAP-rakenneosan ympäristökoodiin.',
-  'environmentalCodeSelect.invalid': 'Ympäristökoodi ei täsmää SAP-rakenneosan ympäristökoodiin.',
+  'environmentalCodeSelect.valid':
+    'Vihreällä merkityt ympäristökoodit täsmäävät SAP-rakenneosan ympäristökoodiin.',
+  'environmentalCodeSelect.invalid':
+    'Yksikään valituista ympäristökoodeista ei täsmää SAP-rakenneosan ympäristökoodiin.',
   'environmentalCodeSelect.error': 'Ympäristökoodin tarkistuksessa tapahtui odottamaton virhe.',
   'sapProjectIdField.loading': 'Etsitään ja validoidaan annettua SAP-projektia...',
   'sapProjectIdField.unexpectedError': 'SAP-projektin haussa tapahtui odottamaton virhe.',

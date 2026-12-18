@@ -1,45 +1,89 @@
+import { Check, Error, Warning } from '@mui/icons-material';
+import { CircularProgress, Tooltip } from '@mui/material';
+
 import { trpc } from '@frontend/client';
 import { useTranslations } from '@frontend/stores/lang';
 
-import { type CodeId } from '@shared/schema/code';
+import {
+  type CodeId,
+  NO_ENVIRONMENTAL_REASON,
+  isProjectObjectEnvironmentalCode,
+} from '@shared/schema/code';
 
 import { CodeSelect } from './CodeSelect';
-import { CodeSelectWithStatus } from './CodeSelectWithStatus';
 
 type Props = {
   id?: string;
-  name: string;
-  value?: CodeId['id'];
-  onChange: (newValue: CodeId['id'] | null) => void;
+  value?: CodeId['id'][];
+  onChange: (newValue: CodeId['id'][]) => void;
   onBlur?: () => void;
-  disabled?: boolean;
   readOnly?: boolean;
+  /** When given, selected codes are compared to the codes of the WBS in SAP. */
   sapWbsId?: string | null;
 };
 
-export function EnvironmentalCodeSelect({ sapWbsId, ...props }: Props) {
-  const { sap } = trpc.useUtils();
-  const tr = useTranslations();
+/** NO_ENVIRONMENTAL_REASON and the other codes exclude each other: the latest selection wins. */
+function resolveExclusiveSelection(previous: CodeId['id'][], selected: CodeId['id'][]) {
+  if (selected.length <= 1 || !selected.includes(NO_ENVIRONMENTAL_REASON)) return selected;
+  return previous.includes(NO_ENVIRONMENTAL_REASON)
+    ? selected.filter((id) => id !== NO_ENVIRONMENTAL_REASON)
+    : [NO_ENVIRONMENTAL_REASON];
+}
 
-  return sapWbsId ? (
-    <CodeSelectWithStatus
+export function EnvironmentalCodeSelect({ sapWbsId, value = [], onChange, ...props }: Props) {
+  const tr = useTranslations();
+  const sapCodes = trpc.sap.getEnvironmentalCodesForWbs.useQuery(
+    { wbsId: sapWbsId ?? '' },
+    { enabled: Boolean(sapWbsId) },
+  );
+
+  function matchesSap(id: string | null) {
+    if (!sapWbsId || !id || !sapCodes.data) return false;
+    return id === NO_ENVIRONMENTAL_REASON ? sapCodes.data.length === 0 : sapCodes.data.includes(id);
+  }
+
+  function getStatusIcon() {
+    if (!sapWbsId || value.length === 0) return undefined;
+    if (sapCodes.isLoading) {
+      return (
+        <Tooltip placement="top" title={tr('environmentalCodeSelect.loading')}>
+          <div style={{ display: 'flex' }}>
+            <CircularProgress size={20} />
+          </div>
+        </Tooltip>
+      );
+    }
+    if (sapCodes.isError) {
+      return (
+        <Tooltip placement="top" title={tr('environmentalCodeSelect.error')}>
+          <Warning style={{ color: 'red' }} />
+        </Tooltip>
+      );
+    }
+    return value.some(matchesSap) ? (
+      <Tooltip placement="top" title={tr('environmentalCodeSelect.valid')}>
+        <Check style={{ color: 'green' }} />
+      </Tooltip>
+    ) : (
+      <Tooltip placement="top" title={tr('environmentalCodeSelect.invalid')}>
+        <Error style={{ color: 'orange' }} />
+      </Tooltip>
+    );
+  }
+
+  return (
+    <CodeSelect
       {...props}
-      showIdInLabel
-      multiple={false}
       codeListId="YmpäristönsuojelunSyy"
-      validate={async (value) => {
-        if (!value) return true;
-        const result = await sap.getEnvironmentalCodeForWbs.fetch({ wbsId: sapWbsId });
-        return result?.reasonForEnvironmentalInvestment === value;
-      }}
-      messages={{
-        loading: tr('environmentalCodeSelect.loading'),
-        valid: tr('environmentalCodeSelect.valid'),
-        invalid: tr('environmentalCodeSelect.invalid'),
-        error: tr('environmentalCodeSelect.error'),
-      }}
+      multiple
+      showIdInLabel
+      filterCode={(code) => isProjectObjectEnvironmentalCode(code.id.id)}
+      value={value}
+      onChange={(selected) => onChange(resolveExclusiveSelection(value, selected))}
+      tagIconElement={(id) =>
+        matchesSap(id) ? <Check style={{ color: 'green' }} fontSize="small" /> : undefined
+      }
+      endAdornment={getStatusIcon()}
     />
-  ) : (
-    <CodeSelect {...props} showIdInLabel multiple={false} codeListId="YmpäristönsuojelunSyy" />
   );
 }

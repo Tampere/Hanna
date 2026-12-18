@@ -1,6 +1,11 @@
 import { z } from 'zod';
 
-import { codeId, codeListIdSchema } from '../code.js';
+import {
+  codeId,
+  codeListIdSchema,
+  environmentalCodesSchema,
+  requiredEnvironmentalCodesSchema,
+} from '../code.js';
 import { isoDateString, nonEmptyString } from '../common.js';
 
 export const projectObjectUserRoleSchema = z.object({
@@ -118,7 +123,7 @@ export const newProjectObjectSchema = z.object({
   startDate: isoDateString,
   endDate: isoDateString,
   sapWBSId: nonEmptyString.optional().nullable(),
-  environmentalInvestmentReason: codeId.optional().nullable(),
+  environmentalInvestmentReason: requiredEnvironmentalCodesSchema,
   landownership: codeId.optional().nullable(),
   locationOnProperty: codeId.optional().nullable(),
   height: z.coerce.number().optional().nullable(),
@@ -129,6 +134,7 @@ export const newProjectObjectSchema = z.object({
 
 export const commonDbProjectObjectSchema = newProjectObjectSchema.extend({
   projectObjectId: z.string(),
+  environmentalInvestmentReason: environmentalCodesSchema,
   geom: z.string().nullable(),
   geometryDump: z.array(z.string()).nullish(),
   createdAt: isoDateString,

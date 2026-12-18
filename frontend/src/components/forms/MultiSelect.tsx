@@ -25,6 +25,8 @@ export type Props<T> = {
   getOptionLabel?: (item: T) => string;
   optionLabelElement?: (id: string | null) => ReactElement;
   optionIconElement?: (id: string | null) => ReactElement;
+  /** Icon shown at the start of a selected option's chip. */
+  tagIconElement?: (id: string | null) => ReactElement | undefined;
   getOptionId?: (item: T) => string;
   endAdornment?: ReactElement;
   /**
@@ -65,6 +67,7 @@ export function MultiSelect<T>({
   renderOption,
   optionLabelElement,
   optionIconElement,
+  tagIconElement,
   maxTags,
   disableClearable,
   endAdornment,
@@ -204,6 +207,7 @@ export function MultiSelect<T>({
                 {...props}
                 {...(isDisabled && { onDelete: undefined })}
                 size="small"
+                icon={tagIconElement?.(id)}
                 title={getLabel(id)}
                 label={optionLabelElement?.(id) ?? getLabel(id)}
               />
