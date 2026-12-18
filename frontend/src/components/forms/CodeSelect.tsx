@@ -4,7 +4,7 @@ import { ReactElement, useMemo } from 'react';
 import { trpc } from '@frontend/client';
 import { langAtom } from '@frontend/stores/lang';
 
-import { type Code, type CodeId, EXPLICIT_EMPTY } from '@shared/schema/code';
+import { type Code, type CodeId, getCodeLabelWithId } from '@shared/schema/code';
 
 import { ObjectCategoryIcon } from '../icons/ObjectCategoryIcon';
 import { ObjectStageIcon } from '../icons/ObjectStageIcon';
@@ -20,6 +20,9 @@ type Props = {
   allowEmptySelection?: boolean;
   disableClearable?: boolean;
   endAdornment?: ReactElement;
+  /** Limits the selectable codes. */
+  filterCode?: (code: Code) => boolean;
+  tagIconElement?: (id: string | null) => ReactElement | undefined;
 } & (
   | {
       multiple: true;
@@ -48,6 +51,8 @@ export function CodeSelect({
   allowEmptySelection,
   disableClearable,
   endAdornment,
+  filterCode,
+  tagIconElement,
 }: Props) {
   const codes = trpc.code.get.useQuery(
     { codeListId, allowEmptySelection },
@@ -60,13 +65,7 @@ export function CodeSelect({
   }
 
   function getLabel(code: Code) {
-    // empty selection (00) label is not shown
-    let labelId = showIdInLabel ? code.id.id : null;
-    if (code.id.id === EXPLICIT_EMPTY) {
-      labelId = null;
-    }
-
-    return [labelId, code.text[lang]].filter(Boolean).join(' ');
+    return showIdInLabel ? getCodeLabelWithId(code, lang) : code.text[lang];
   }
 
   function getOptionIconElementProp(codeListId: CodeId['codeListId']) {
@@ -79,6 +78,8 @@ export function CodeSelect({
         return null;
     }
   }
+
+  const options = (filterCode ? codes.data?.filter(filterCode) : codes.data) ?? [];
 
   const selection = useMemo(() => {
     if (!value) {
@@ -93,7 +94,7 @@ export function CodeSelect({
       id={id}
       readOnly={readOnly}
       onBlur={onBlur}
-      options={codes.data ?? []}
+      options={options}
       loading={codes.isLoading}
       getOptionLabel={getLabel}
       getOptionId={(code) => code.id.id}
@@ -105,6 +106,7 @@ export function CodeSelect({
       multiple
       maxTags={maxTags}
       endAdornment={endAdornment}
+      tagIconElement={tagIconElement}
     />
   ) : (
     <MultiSelect
@@ -112,7 +114,7 @@ export function CodeSelect({
       id={id}
       readOnly={readOnly}
       onBlur={onBlur}
-      options={codes.data ?? []}
+      options={options}
       loading={codes.isLoading}
       getOptionLabel={getLabel}
       getOptionId={(code) => code.id.id}
@@ -123,6 +125,7 @@ export function CodeSelect({
       }}
       multiple={false}
       endAdornment={endAdornment}
+      tagIconElement={tagIconElement}
     />
   );
 }

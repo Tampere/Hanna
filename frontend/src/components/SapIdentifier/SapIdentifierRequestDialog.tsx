@@ -19,6 +19,7 @@ import { trpc } from '@frontend/client';
 import { CodeSelect } from '@frontend/components/forms/CodeSelect';
 import { CurrencyInput, outlinedCurrencyField } from '@frontend/components/forms/CurrencyInput';
 import { DatePicker } from '@frontend/components/forms/DatePicker';
+import { EnvironmentalCodeSelect } from '@frontend/components/forms/EnvironmentalCodeSelect';
 import { MultiSelect } from '@frontend/components/forms/MultiSelect';
 import { UserSelect } from '@frontend/components/forms/UserSelect';
 import { useNotifications } from '@frontend/services/notification';
@@ -43,7 +44,7 @@ export interface SapIdentifierRequestValues {
   /** Hanke: Kustannusarvio in cents, sent in the email only. */
   costEstimate: number | null;
   costCenterId: string | null;
-  environmentalInvestmentReason: string | null;
+  environmentalInvestmentReason: string[];
   /** Kohde: Talousarvioennuste by year in cents, prefilled from the kohde budget. */
   estimates: Record<number, number | null>;
 }
@@ -189,7 +190,10 @@ export function SapIdentifierRequestDialog({
     values?.responsiblePerson &&
       datesValid &&
       (isProjectObject
-        ? values.costCenterId && values.projectObjectClass && lockedYears.data
+        ? values.costCenterId &&
+          values.projectObjectClass &&
+          values.environmentalInvestmentReason.length > 0 &&
+          lockedYears.data
         : values.costEstimate != null),
   );
 
@@ -289,11 +293,9 @@ export function SapIdentifierRequestDialog({
                     />
                   </Field>
                   <Field label={tr('sapIdentifier.field.environmentalCode')}>
-                    <CodeSelect
-                      codeListId="YmpäristönsuojelunSyy"
-                      showIdInLabel
-                      value={values.environmentalInvestmentReason ?? undefined}
-                      onChange={(code) => update('environmentalInvestmentReason', code)}
+                    <EnvironmentalCodeSelect
+                      value={values.environmentalInvestmentReason}
+                      onChange={(codes) => update('environmentalInvestmentReason', codes)}
                     />
                   </Field>
                 </Box>

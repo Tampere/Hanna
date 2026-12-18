@@ -220,7 +220,7 @@ export const InvestmentProjectObjectForm = forwardRef(function InvestmentProject
             objectUsage: copySource.objectUsage ?? [],
             committee: copySource.committee ?? '',
             palmGrouping: copySource.palmGrouping ?? '00',
-            environmentalInvestmentReason: copySource.environmentalInvestmentReason ?? null,
+            environmentalInvestmentReason: copySource.environmentalInvestmentReason ?? [],
             objectUserRoles: copySource.objectUserRoles ?? [],
             geom: copyGeomToFeatures(copySource.geometryDump),
             // Not copied: projectObjectId, sapWBSId, height, startDate, endDate, budgetUpdate,
@@ -236,6 +236,7 @@ export const InvestmentProjectObjectForm = forwardRef(function InvestmentProject
             committee: '',
             startDate: '',
             endDate: '',
+            environmentalInvestmentReason: [],
             objectUserRoles: [],
             palmGrouping: '00',
           }),
@@ -277,7 +278,7 @@ export const InvestmentProjectObjectForm = forwardRef(function InvestmentProject
         objectUsage: copySource.objectUsage ?? [],
         committee: copySource.committee ?? '',
         palmGrouping: copySource.palmGrouping ?? '00',
-        environmentalInvestmentReason: copySource.environmentalInvestmentReason ?? null,
+        environmentalInvestmentReason: copySource.environmentalInvestmentReason ?? [],
         objectUserRoles: copySource.objectUserRoles ?? [],
         geom: copyGeomToFeatures(copySource.geometryDump),
         startDate: '',
@@ -662,6 +663,7 @@ export const InvestmentProjectObjectForm = forwardRef(function InvestmentProject
           <FormField
             formField="environmentalInvestmentReason"
             label={tr('projectObject.reasonForEnvironmentalInvestmentLabel')}
+            errorTooltip={tr('projectObject.environmentalCodeTooltip')}
             // eslint-disable-next-line @typescript-eslint/no-unused-vars
             component={({ ref, ...field }) => (
               <EnvironmentalCodeSelect {...field} readOnly={!editing} sapWbsId={formSapWBSId} />

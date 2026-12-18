@@ -5,17 +5,18 @@ import { useAtomValue } from 'jotai';
 import { trpc } from '@frontend/client';
 import { langAtom, useTranslations } from '@frontend/stores/lang';
 
-import { CodeId } from '@shared/schema/code';
+import { CodeId, getCodeLabelWithId } from '@shared/schema/code';
 
 interface Props {
   codeListId: CodeId['codeListId'];
   value: string[];
   maxItemsToShow?: number;
+  showCodeId?: boolean;
 }
 
 const TOOLTIP_DELAY_MS = 250;
 
-export function CodeSpanMulti({ codeListId, value, maxItemsToShow = 2 }: Props) {
+export function CodeSpanMulti({ codeListId, value, maxItemsToShow = 2, showCodeId }: Props) {
   const codes = trpc.code.get.useQuery({ codeListId }, { staleTime: 60 * 60 * 1000 });
   const lang = useAtomValue(langAtom);
   const tr = useTranslations();
@@ -26,7 +27,8 @@ export function CodeSpanMulti({ codeListId, value, maxItemsToShow = 2 }: Props) 
     }
     return codeValues.map((codeValue) => {
       const code = codes.data?.find((code) => code.id.id === codeValue);
-      return code?.text[lang] ?? codeValue;
+      if (!code) return codeValue;
+      return showCodeId ? getCodeLabelWithId(code, lang) : code.text[lang];
     });
   }
 

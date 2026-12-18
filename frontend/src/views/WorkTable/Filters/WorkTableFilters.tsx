@@ -11,6 +11,7 @@ import { CodeSelect } from '@frontend/components/forms/CodeSelect';
 import { UserSelect } from '@frontend/components/forms/UserSelect';
 import { langAtom, useTranslations } from '@frontend/stores/lang';
 
+import { isProjectObjectEnvironmentalCode } from '@shared/schema/code';
 import { WorkTableSearch } from '@shared/schema/workTable';
 
 import { CompanySelect } from './CompanySelect';
@@ -295,6 +296,7 @@ export function WorkTableFilters(props: Props) {
               multiple
               showIdInLabel
               codeListId="YmpäristönsuojelunSyy"
+              filterCode={(code) => isProjectObjectEnvironmentalCode(code.id.id)}
               value={searchParams.environmentalInvestmentReason ?? []}
               onChange={(state) =>
                 setSearchParams({ ...searchParams, environmentalInvestmentReason: state })

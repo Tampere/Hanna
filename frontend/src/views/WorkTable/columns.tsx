@@ -441,7 +441,7 @@ const fieldEnvironmentalInvestmentReason = {
   minWidth: 175,
   editable: false,
   renderCell: (params: GridRenderCellParams) => (
-    <CodeSpan showCodeListId codeListId="YmpäristönsuojelunSyy" value={params.value} />
+    <CodeSpanMulti showCodeId codeListId="YmpäristönsuojelunSyy" value={params.value} />
   ),
 };
 

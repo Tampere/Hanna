@@ -26,6 +26,8 @@ import {
   yearsAtom,
 } from '@frontend/stores/sapReport/environmentalCodeReportFilters';
 
+import { NO_ENVIRONMENTAL_REASON } from '@shared/schema/code';
+
 import { ReportSummary } from './ReportSummary';
 
 interface Props {
@@ -93,6 +95,8 @@ export function EnvironmentalCodeReportFilters({ disableExport }: Props) {
           <CodeSelect
             id="reasonsForEnvironmentalInvestments"
             codeListId="YmpäristönsuojelunSyy"
+            // Only in Hanna, never comes from SAP
+            filterCode={(code) => code.id.id !== NO_ENVIRONMENTAL_REASON}
             multiple
             value={reasonsForEnvironmentalInvestment}
             onChange={setReasonsForEnvironmentalInvestment}
