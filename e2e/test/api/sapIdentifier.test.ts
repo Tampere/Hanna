@@ -27,7 +27,7 @@ const projectObjectRequest = (projectId: string, projectObjectId: string) => ({
   projectObjectId,
   startDate: '2021-02-01',
   endDate: '2021-12-31',
-  environmentalInvestmentReason: '414',
+  environmentalInvestmentReason: ['414'],
   responsiblePerson: DEV_USER,
   costCenterId: '111850',
   projectObjectClass: '10',
