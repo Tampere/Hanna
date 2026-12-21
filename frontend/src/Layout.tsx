@@ -113,10 +113,9 @@ function Navbar() {
   const profileMenuAnchor = useRef<HTMLButtonElement>(null);
   const { pathname } = useLocation();
 
-  const recentGeneralNotifications =
-    trpc.generalNotification.getRecentGeneralNotificationCount.useQuery(undefined, {
-      staleTime: 15 * 60 * 1000,
-    });
+  const unseenGeneralNotifications = trpc.generalNotification.getUnseenCount.useQuery(undefined, {
+    staleTime: 15 * 60 * 1000,
+  });
 
   function getValueFromPathname() {
     if (pathname === '/') {
@@ -190,7 +189,7 @@ function Navbar() {
               value="ohjelmointi"
               to="/ohjelmointi/investointiohjelmointi"
             />
-            {recentGeneralNotifications?.data && recentGeneralNotifications.data.count > 0 ? (
+            {unseenGeneralNotifications?.data && unseenGeneralNotifications.data.count > 0 ? (
               <TooltipLinkTab
                 title={tr('pages.generalNewGeneralNotificationsTooltip')}
                 cssProp={css`

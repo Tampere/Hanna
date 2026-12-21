@@ -6,7 +6,8 @@ import {
   getAllGeneralNotifications,
   getGeneralNotification,
   getGeneralNotificationSearchCount,
-  getRecentGeneralNotificationCount,
+  getUnseenGeneralNotificationCount,
+  markGeneralNotificationsSeen,
   searchGeneralNotifications,
   upsertGeneralNotification,
 } from '@backend/components/generalNotification/index.js';
@@ -57,8 +58,11 @@ export const createGeneralNotificationRouter = (t: TRPC) => {
     getAll: t.procedure.query(async () => {
       return getAllGeneralNotifications();
     }),
-    getRecentGeneralNotificationCount: t.procedure.query(async () => {
-      return getRecentGeneralNotificationCount();
+    getUnseenCount: t.procedure.query(async ({ ctx }) => {
+      return getUnseenGeneralNotificationCount(ctx.user.id);
+    }),
+    markSeen: t.procedure.mutation(async ({ ctx }) => {
+      await markGeneralNotificationsSeen(ctx.user.id);
     }),
   });
 };

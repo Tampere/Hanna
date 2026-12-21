@@ -138,7 +138,16 @@ export function getAllGeneralNotifications() {
   );
 }
 
-export function getRecentGeneralNotificationCount() {
+export function getUnseenGeneralNotificationCount(userId: string) {
   return getPool().one(sql.type(z.object({ count: z.number() }))`
-  SELECT count(id) FROM app.general_notification WHERE created_at >= now() - INTERVAL '3 day'`);
+  SELECT count(gn.id)
+  FROM app.general_notification gn
+  LEFT JOIN app.user u ON u.id = ${userId}
+  WHERE u.general_notifications_seen_at IS NULL
+     OR gn.created_at > u.general_notifications_seen_at`);
+}
+
+export function markGeneralNotificationsSeen(userId: string) {
+  return getPool().query(sql.untyped`
+  UPDATE app.user SET general_notifications_seen_at = now() WHERE id = ${userId}`);
 }
