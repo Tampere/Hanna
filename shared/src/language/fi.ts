@@ -500,7 +500,7 @@ export const fi = {
   'management.tabs.currentYearLockDescription': 'Kuluvan vuoden talousarvion vahvisti {0} {1}.',
   'management.tabs.unlock': 'Avaa',
   'management.tabs.noOpenYears':
-    'Vahvitettuja talousvuosia ei ole tällä hetkellä ole muokattavana.',
+    'Vahvistettuja talousarviokausia ei ole tällä hetkellä muokattavanaole muokattavana.',
   'management.tabs.nextYearNotLocked': 'Ensi vuoden talousarviota ei ole vielä vahvistettu.',
   'management.tabs.closeYearSuccess': 'Talousarvio uudelleen suljettu.',
   'management.tabs.closeYearFailed': 'Talousarvion sulkeminen epäonnistui.',
