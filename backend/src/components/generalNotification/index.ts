@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { getPool, sql } from '@backend/db.js';
 
 import {
+  GeneralNotificationSearchParams,
   UpsertGeneralNotification,
   dbGeneralNotificationSchema,
   searchGeneralNotificationsSchema,
@@ -125,9 +126,12 @@ export function getGeneralNotificationSearchCount() {
   return getPool().one(sql.untyped`SELECT COUNT(id) FROM app.general_notification`);
 }
 
-export function searchGeneralNotifications() {
+export function searchGeneralNotifications({ offset, limit }: GeneralNotificationSearchParams) {
   return getPool().any(sql.type(searchGeneralNotificationsSchema)`
-    ${getGeneralNotificationFragment(true)} ORDER BY gn.created_at DESC`);
+    ${getGeneralNotificationFragment(true)}
+    ORDER BY gn.created_at DESC, gn.id
+    ${limit ? sql.fragment`LIMIT ${limit}` : sql.fragment``}
+    ${offset ? sql.fragment`OFFSET ${offset}` : sql.fragment``}`);
 }
 
 export function getAllGeneralNotifications() {
@@ -138,7 +142,16 @@ export function getAllGeneralNotifications() {
   );
 }
 
-export function getRecentGeneralNotificationCount() {
+export function getUnseenGeneralNotificationCount(userId: string) {
   return getPool().one(sql.type(z.object({ count: z.number() }))`
-  SELECT count(id) FROM app.general_notification WHERE created_at >= now() - INTERVAL '3 day'`);
+  SELECT count(gn.id)
+  FROM app.general_notification gn
+  LEFT JOIN app.user u ON u.id = ${userId}
+  WHERE u.general_notifications_seen_at IS NULL
+     OR gn.created_at > u.general_notifications_seen_at`);
+}
+
+export function markGeneralNotificationsSeen(userId: string) {
+  return getPool().query(sql.untyped`
+  UPDATE app.user SET general_notifications_seen_at = now() WHERE id = ${userId}`);
 }

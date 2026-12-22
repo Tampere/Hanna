@@ -6,13 +6,17 @@ import {
   getAllGeneralNotifications,
   getGeneralNotification,
   getGeneralNotificationSearchCount,
-  getRecentGeneralNotificationCount,
+  getUnseenGeneralNotificationCount,
+  markGeneralNotificationsSeen,
   searchGeneralNotifications,
   upsertGeneralNotification,
 } from '@backend/components/generalNotification/index.js';
 import { TRPC } from '@backend/router/index.js';
 
-import { upsertGeneralNotificationSchema } from '@shared/schema/generalNotification.js';
+import {
+  generalNotificationSearchParamsSchema,
+  upsertGeneralNotificationSchema,
+} from '@shared/schema/generalNotification.js';
 import { isAdmin } from '@shared/schema/userPermissions.js';
 
 export const createAccessMiddleware = (t: TRPC) => () =>
@@ -46,10 +50,11 @@ export const createGeneralNotificationRouter = (t: TRPC) => {
       .mutation(async ({ input, ctx }) => {
         return upsertGeneralNotification(input, ctx.user.id);
       }),
-    search: t.procedure.input(z.any()).query(async () => {
-      // TODO input should be typed if search filters are implemented
-      return searchGeneralNotifications();
-    }),
+    search: t.procedure
+      .input(generalNotificationSearchParamsSchema.optional())
+      .query(async ({ input }) => {
+        return searchGeneralNotifications(input ?? {});
+      }),
     getSearchCount: t.procedure.input(z.any()).query(async () => {
       // TODO input should be typed if search filters are implemented
       return getGeneralNotificationSearchCount();
@@ -57,8 +62,11 @@ export const createGeneralNotificationRouter = (t: TRPC) => {
     getAll: t.procedure.query(async () => {
       return getAllGeneralNotifications();
     }),
-    getRecentGeneralNotificationCount: t.procedure.query(async () => {
-      return getRecentGeneralNotificationCount();
+    getUnseenCount: t.procedure.query(async ({ ctx }) => {
+      return getUnseenGeneralNotificationCount(ctx.user.id);
+    }),
+    markSeen: t.procedure.mutation(async ({ ctx }) => {
+      await markGeneralNotificationsSeen(ctx.user.id);
     }),
   });
 };

@@ -35,9 +35,16 @@ export function GeneralNotificationSearch() {
     return textContent.join(' ');
   }
 
-  async function getRows(params: any) {
-    // TODO params should be typed if search filters are implemented
-    const searchResult = await generalNotification.search.fetch(params);
+  // `filters` is unused but DataTable infers its `filters` prop type from this signature
+  async function getRows({
+    offset,
+    limit,
+  }: {
+    offset?: number;
+    limit?: number;
+    filters: object;
+  }) {
+    const searchResult = await generalNotification.search.fetch({ offset, limit });
 
     const formattedResults = searchResult.map((notification) => ({
       ...notification,
