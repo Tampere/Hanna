@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { getPool, sql } from '@backend/db.js';
 
 import {
+  GeneralNotificationSearchParams,
   UpsertGeneralNotification,
   dbGeneralNotificationSchema,
   searchGeneralNotificationsSchema,
@@ -125,9 +126,12 @@ export function getGeneralNotificationSearchCount() {
   return getPool().one(sql.untyped`SELECT COUNT(id) FROM app.general_notification`);
 }
 
-export function searchGeneralNotifications() {
+export function searchGeneralNotifications({ offset, limit }: GeneralNotificationSearchParams) {
   return getPool().any(sql.type(searchGeneralNotificationsSchema)`
-    ${getGeneralNotificationFragment(true)} ORDER BY gn.created_at DESC`);
+    ${getGeneralNotificationFragment(true)}
+    ORDER BY gn.created_at DESC, gn.id
+    ${limit ? sql.fragment`LIMIT ${limit}` : sql.fragment``}
+    ${offset ? sql.fragment`OFFSET ${offset}` : sql.fragment``}`);
 }
 
 export function getAllGeneralNotifications() {

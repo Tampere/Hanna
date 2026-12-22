@@ -24,5 +24,14 @@ export const upsertGeneralNotificationSchema = dbGeneralNotificationSchema
   })
   .extend({ id: nonEmptyString.nullable() });
 
+export const generalNotificationSearchParamsSchema = z.object({
+  offset: z.number().int().min(0).optional(),
+  limit: z.number().int().positive().optional(),
+});
+
+export type GeneralNotificationSearchParams = z.infer<
+  typeof generalNotificationSearchParamsSchema
+>;
+
 export type UpsertGeneralNotification = z.infer<typeof upsertGeneralNotificationSchema>;
 export type GeneralNotification = z.infer<typeof dbGeneralNotificationSchema>;
