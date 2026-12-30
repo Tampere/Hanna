@@ -47,7 +47,7 @@ interface RoleSelectGridContentWrapperProps extends PropsWithChildren {
   codeSelectOptions?: {
     value?: CodeId['id'];
     onChange: (newValue: CodeId['id'] | null) => void;
-    options: Code[];
+    filterCode: (code: Code) => boolean;
   };
 }
 
@@ -270,7 +270,8 @@ export function ProjectObjectFormUserRoles({
                   label={getLabel(codeObject)}
                   displayBottomBorder={displayBottomBorder}
                   codeSelectOptions={{
-                    options: [codeObject, ...unassignedRoles],
+                    filterCode: (code) =>
+                      code.id.id === role.roleId || !assignedRoleIds.includes(code.id.id),
                     value: role.roleId,
                     onChange: (newRoleId) =>
                       handleRoleSelect(newRoleId, role.roleId, 'KohdeKayttajaRooli'),
